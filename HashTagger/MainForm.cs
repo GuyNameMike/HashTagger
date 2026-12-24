@@ -1,11 +1,266 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace HashTagger
 {
     public partial class MainForm : Form
     {
+        private Dictionary<string, List<string>> _gameTags = new();
+
+        private Label CreateLabel(string text)
+        {
+            return new Label
+            {
+                Text = text,
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                AutoSize = true,
+            };
+        }
+
+        private Button CreateButton(string text)
+        {
+            return new Button
+            {
+                Text = text,
+                Size = new Size(120, 28),
+                BackColor = Color.FromArgb(50, 50, 50),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+            };
+        }
+
+        private void ApplyDarkTheme(Control control)
+        {
+            control.BackColor = Color.FromArgb(30, 30, 30);
+            control.ForeColor = Color.White;
+
+            foreach (Control child in control.Controls)
+            {
+                ApplyDarkTheme(child);
+            }
+        }
+
+        private string GetDataPath() => Path.Combine(AppContext.BaseDirectory, "hashtags.json");
+
+        private void EnsureHashtagsFile()
+        {
+            var path = GetDataPath();
+            if (!File.Exists(path) || File.ReadAllText(path).Trim() == "")
+            {
+                var data = new { games = new Dictionary<string, List<string>> {
+                    { "Minecraft", new List<string> { "#Minecraft", "#Gaming", "#Gameplay", "#Shorts", "#YouTube" } },
+                    { "Pokemon", new List<string> { "#Pokemon", "#Gaming", "#Gameplay", "#Shorts", "#YouTube" } },
+                    { "Just Chatting", new List<string> { "#JustChatting", "#Live", "#Stream", "#Clips", "#YouTube" } }
+                } };
+                var options = new JsonSerializerOptions { WriteIndented = true };
+                File.WriteAllText(path, JsonSerializer.Serialize(data, options));
+            }
+        }
+
+        private void LoadGameList()
+        {
+            var path = GetDataPath();
+            if (!File.Exists(path)) { EnsureHashtagsFile(); }
+
+            var json = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(json);
+
+            _gameTags = new Dictionary<string, List<string>>();
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            gameComboBox.Items.Clear();
+
+            foreach (var gameProp in doc.RootElement.GetProperty("games").EnumerateObject())
+            {
+                var gameName = gameProp.Name;
+                var tags = new List<string>();
+                foreach (var tag in gameProp.Value.EnumerateArray())
+                {
+                    tags.Add(tag.GetString());
+                }
+                _gameTags[gameName] = tags;
+                gameComboBox.Items.Add(gameName);
+            }
+
+            if (gameComboBox.Items.Count > 0)
+            {
+                gameComboBox.SelectedIndex = 0;
+            }
+        }
+
+        private void OnAddGameClick(object sender, EventArgs e)
+        {
+            using var dialog = new GameInputDialog();
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                var gameName = dialog.GameName.Trim();
+                if (string.IsNullOrEmpty(gameName)) return;
+
+                var path = GetDataPath();
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+
+                if (!doc.RootElement.TryGetProperty(gameName, out _))
+                {
+                    var newGames = new Dictionary<string, List<string>>(_gameTags);
+                    newGames[gameName] = new List<string>();
+                    var rebuilt = JsonSerializer.Serialize(new { games = newGames }, new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(path, rebuilt);
+                }
+
+                LoadGameList();
+            }
+        }
+
+        private void OnDeleteGameClick(object sender, EventArgs e)
+        {
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            var selectedGame = gameComboBox.SelectedItem?.ToString();
+            if (string.IsNullOrEmpty(selectedGame)) return;
+
+            using var confirm = new DeleteGameDialog(selectedGame);
+            if (confirm.ShowDialog(this) == DialogResult.OK)
+            {
+                var path = GetDataPath();
+                var newGames = new Dictionary<string, List<string>>(_gameTags);
+                newGames.Remove(selectedGame);
+
+                var newJson = JsonSerializer.Serialize(new { games = newGames }, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(path, newJson);
+
+                _gameTags.Remove(selectedGame);
+                gameComboBox.Items.Remove(selectedGame);
+
+                if (gameComboBox.Items.Count > 0)
+                {
+                    gameComboBox.SelectedIndex = 0;
+                }
+            }
+        }
+
+        private void OnReloadClick(object sender, EventArgs e)
+        {
+            LoadGameList();
+        }
+
+        private class GameInputDialog : Form
+        {
+            private TextBox _nameBox;
+            private Button _okButton, _cancelButton;
+
+            public string GameName => _nameBox?.Text ?? "";
+
+            public GameInputDialog()
+            {
+                this.Text = "Add New Game";
+                this.Size = new Size(350, 160);
+                this.StartPosition = FormStartPosition.CenterParent;
+                this.FormBorderStyle = FormBorderStyle.FixedDialog;
+                this.MaximizeBox = false;
+                this.MinimizeBox = false;
+                this.BackColor = Color.FromArgb(30, 30, 30);
+                this.ForeColor = Color.White;
+
+                var label = new Label
+                {
+                    Text = "Game Name:",
+                    Location = new Point(10, 15),
+                    Size = new Size(80, 25),
+                    ForeColor = Color.White,
+                    BackColor = Color.Transparent,
+                };
+                this.Controls.Add(label);
+
+                _nameBox = new TextBox
+                {
+                    Location = new Point(10, 40),
+                    Size = new Size(300, 25),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    BorderStyle = BorderStyle.FixedSingle,
+                };
+                this.Controls.Add(_nameBox);
+
+                _okButton = CreateStyledButton("OK");
+                _okButton.Location = new Point(180, 80);
+                this.Controls.Add(_okButton);
+                _okButton.Click += (s, e) => { this.DialogResult = DialogResult.OK; this.Close(); };
+
+                _cancelButton = CreateStyledButton("Cancel");
+                _cancelButton.Location = new Point(260, 80);
+                this.Controls.Add(_cancelButton);
+                _cancelButton.Click += (s, e) => { this.DialogResult = DialogResult.Cancel; this.Close(); };
+
+                _nameBox.Focus();
+            }
+
+            private Button CreateStyledButton(string text)
+            {
+                return new Button
+                {
+                    Text = text,
+                    Size = new Size(75, 28),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                };
+            }
+        }
+
+        private class DeleteGameDialog : Form
+        {
+            public DeleteGameDialog(string gameName)
+            {
+                this.Text = "Delete Game";
+                this.Size = new Size(380, 200);
+                this.StartPosition = FormStartPosition.CenterParent;
+                this.FormBorderStyle = FormBorderStyle.FixedDialog;
+                this.MaximizeBox = false;
+                this.MinimizeBox = false;
+                this.BackColor = Color.FromArgb(30, 30, 30);
+                this.ForeColor = Color.White;
+
+                var label = new Label
+                {
+                    Text = $"Are you sure you want to delete '{gameName}'?",
+                    Location = new Point(10, 20),
+                    Size = new Size(350, 40),
+                    ForeColor = Color.White,
+                    BackColor = Color.Transparent,
+                    AutoSize = false,
+                    TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                };
+                this.Controls.Add(label);
+
+                var okBtn = new Button
+                {
+                    Text = "Delete",
+                    Size = new Size(75, 28),
+                    Location = new Point(130, 130),
+                    BackColor = Color.FromArgb(180, 50, 50),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                this.Controls.Add(okBtn);
+                okBtn.Click += (s, e) => { this.DialogResult = DialogResult.OK; this.Close(); };
+
+                var cancelBtn = new Button
+                {
+                    Text = "Cancel",
+                    Size = new Size(75, 28),
+                    Location = new Point(210, 130),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                this.Controls.Add(cancelBtn);
+                cancelBtn.Click += (s, e) => { this.DialogResult = DialogResult.Cancel; this.Close(); };
+            }
+        }
+
         public MainForm()
         {
             this.Text = "HashTagger";
@@ -43,9 +298,18 @@ namespace HashTagger
             row1.Controls.Add(CreateLabel("Game:"));
             var gameComboBox = new ComboBox { Name = "gameComboBox", Width = 200, DropDownStyle = ComboBoxStyle.DropDown };
             row1.Controls.Add(gameComboBox);
-            row1.Controls.Add(CreateButton("Add Game"));
-            row1.Controls.Add(CreateButton("Delete Game"));
-            row1.Controls.Add(CreateButton("Reload"));
+            var addGameBtn = CreateButton("Add Game");
+            row1.Controls.Add(addGameBtn);
+            addGameBtn.Click += OnAddGameClick;
+
+            var deleteGameBtn = CreateButton("Delete Game");
+            row1.Controls.Add(deleteGameBtn);
+            deleteGameBtn.Click += OnDeleteGameClick;
+
+            var reloadBtn = CreateButton("Reload");
+            row1.Controls.Add(reloadBtn);
+            reloadBtn.Click += OnReloadClick;
+
             mainLayout.Controls.Add(row1, 0, 0);
 
             // --- Row 2: 5-Tag Editor Bar ---
@@ -177,42 +441,12 @@ namespace HashTagger
 
             this.Controls.Add(mainLayout);
 
+            // Ensure hashtags.json exists and load game list
+            EnsureHashtagsFile();
+            LoadGameList();
+
             // Apply dark theme to all controls recursively
             ApplyDarkTheme(this);
-        }
-
-        private Label CreateLabel(string text)
-        {
-            return new Label
-            {
-                Text = text,
-                ForeColor = Color.White,
-                BackColor = Color.Transparent,
-                AutoSize = true,
-            };
-        }
-
-        private Button CreateButton(string text)
-        {
-            return new Button
-            {
-                Text = text,
-                Size = new Size(120, 28),
-                BackColor = Color.FromArgb(50, 50, 50),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-            };
-        }
-
-        private void ApplyDarkTheme(Control control)
-        {
-            control.BackColor = Color.FromArgb(30, 30, 30);
-            control.ForeColor = Color.White;
-
-            foreach (Control child in control.Controls)
-            {
-                ApplyDarkTheme(child);
-            }
         }
     }
 }

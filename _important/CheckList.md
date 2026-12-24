@@ -6,15 +6,15 @@
   - [x] Run 4-second smoke test: `$p = Start-Process "$PWD\_program\HashTagger.exe" -PassThru; Start-Sleep 4; if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }` — confirm clean startup with no console window.
   - [x] **Done when:** Build succeeds with zero errors and the 4-second smoke test confirms clean startup with no console window.
 
-- [ ] Task 2: Game Selector Bar + Hashtags.json Auto-Default
-  - [ ] Populate `gameComboBox` with the 3 default game presets from `hashtags.json` on form load.
-  - [ ] Auto-select the first game in the dropdown on startup.
-  - [ ] Implement `hashtags.json` auto-creation if missing or empty (relative to `AppContext.BaseDirectory`) with the 3 default presets.
-  - [ ] Implement `Add Game` button: dark-themed modal input dialog to enter a new game name.
-  - [ ] Implement `Delete Game` button: dark-themed confirmation dialog to delete the selected game.
-  - [ ] Implement `Reload` button: re-read `hashtags.json` and refresh the dropdown.
-  - [ ] Build and run 4-second smoke test — verify game dropdown populates correctly.
-  - [ ] **Done when:** Game dropdown auto-populates with 3 presets, Add/Delete/Reload buttons work with dark-themed dialogs, and smoke test passes.
+- [x] Task 2: Game Selector Bar + Hashtags.json Auto-Default
+  - [x] Populate `gameComboBox` with the 3 default game presets from `hashtags.json` on form load.
+  - [x] Auto-select the first game in the dropdown on startup.
+  - [x] Implement `hashtags.json` auto-creation if missing or empty (relative to `AppContext.BaseDirectory`) with the 3 default presets.
+  - [x] Implement `Add Game` button: dark-themed modal input dialog to enter a new game name.
+  - [x] Implement `Delete Game` button: dark-themed confirmation dialog to delete the selected game.
+  - [x] Implement `Reload` button: re-read `hashtags.json` and refresh the dropdown.
+  - [x] Build and run 4-second smoke test — verify game dropdown populates correctly.
+  - [x] **Done when:** Game dropdown auto-populates with 3 presets, Add/Delete/Reload buttons work with dark-themed dialogs, and smoke test passes.
 
 - [ ] Task 3: 5-Tag Editor Bar + Live Preview Engine
   - [ ] Derive `Tag #1` (read-only) as `#GameNameNoSpaces` from the selected game.
