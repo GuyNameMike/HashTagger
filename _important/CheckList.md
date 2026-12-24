@@ -35,16 +35,16 @@
   - [x] Build and run 4-second smoke test — verify destination mode toggle and folder picker.
   - [x] **Done when:** Destination mode toggle shows/hides output folder sub-row, Browse button works, and settings persist across restarts.
 
-- [ ] Task 5: File Import Controls + Drag-and-Drop Queue
-  - [ ] Implement `Select Videos` button: multi-file picker accepting `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm`.
-  - [ ] Implement `Select Folder` button: scans selected folder recursively for video files.
-  - [ ] Implement `Remove Selected` button: removes selected rows from the DataGridView.
-  - [ ] Implement `Clear List` button: clears all rows from the DataGridView.
-  - [ ] Implement drag-and-drop: `AllowDrop = true` on DataGridView, accepting both video files and folders.
-  - [ ] Prevent duplicate file paths in the queue.
-  - [ ] Auto-populate the `Renamed Preview` column for each file on add.
-  - [ ] Build and run 4-second smoke test — verify file import and drag-and-drop.
-  - [ ] **Done when:** All import buttons work, drag-and-drop accepts files and folders, duplicates are prevented, and smoke test passes.
+- [x] Task 5: File Import Controls + Drag-and-Drop Queue
+  - [x] Implement `Select Videos` button: multi-file picker accepting `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm`.
+  - [x] Implement `Select Folder` button: scans selected folder recursively for video files.
+  - [x] Implement `Remove Selected` button: removes selected rows from the DataGridView.
+  - [x] Implement `Clear List` button: clears all rows from the DataGridView.
+  - [x] Implement drag-and-drop: `AllowDrop = true` on DataGridView, accepting both video files and folders.
+  - [x] Prevent duplicate file paths in the queue.
+  - [x] Auto-populate the `Renamed Preview` column for each file on add.
+  - [x] Build and run 4-second smoke test — verify file import and drag-and-drop.
+  - [x] **Done when:** All import buttons work, drag-and-drop accepts files and folders, duplicates are prevented, and smoke test passes.
 
 - [ ] Task 6: Rename Execution + Collision Handling + Completion Popup
   - [ ] Implement `Rename Selected` button: renames only the selected rows in the DataGridView.

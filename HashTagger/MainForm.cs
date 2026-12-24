@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -784,10 +786,18 @@ namespace HashTagger
                 BackColor = Color.FromArgb(30, 30, 30),
                 Padding = new Padding(5),
             };
-            row4.Controls.Add(CreateButton("Select Videos"));
-            row4.Controls.Add(CreateButton("Select Folder"));
-            row4.Controls.Add(CreateButton("Remove Selected"));
-            row4.Controls.Add(CreateButton("Clear List"));
+            var selectVideosBtn = CreateButton("Select Videos");
+            row4.Controls.Add(selectVideosBtn);
+            selectVideosBtn.Click += OnSelectVideosClick;
+            var selectFolderBtn = CreateButton("Select Folder");
+            row4.Controls.Add(selectFolderBtn);
+            selectFolderBtn.Click += OnSelectFolderClick;
+            var removeSelectedBtn = CreateButton("Remove Selected");
+            row4.Controls.Add(removeSelectedBtn);
+            removeSelectedBtn.Click += OnRemoveSelectedClick;
+            var clearListBtn = CreateButton("Clear List");
+            row4.Controls.Add(clearListBtn);
+            clearListBtn.Click += OnClearListClick;
             mainLayout.Controls.Add(row4, 0, 3);
 
             // --- Row 5: Main File Queue ---
@@ -812,6 +822,8 @@ namespace HashTagger
             };
             fileGrid.Columns.Add("originalFilename", "Original Filename");
             fileGrid.Columns.Add("renamedPreview", "Renamed Preview");
+            fileGrid.DragEnter += FileGridDragEnter;
+            fileGrid.DragDrop += FileGridDragDrop;
             mainLayout.Controls.Add(fileGrid, 0, 4);
 
             // --- Row 6: Bottom Action Bar ---
@@ -838,6 +850,162 @@ namespace HashTagger
 
             // Apply dark theme to all controls recursively
             ApplyDarkTheme(this);
+        }
+
+        private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".mp4", ".mkv", ".mov", ".avi", ".webm"
+        };
+
+        private static bool IsVideoFile(string path)
+        {
+            return VideoExtensions.Contains(Path.GetExtension(path));
+        }
+
+        private void OnSelectVideosClick(object sender, EventArgs e)
+        {
+            using var dlg = new OpenFileDialog
+            {
+                Multiselect = true,
+                Filter = "Video Files|.mp4|.mkv|.mov|.avi|.webm",
+                Title = "Select Video Files",
+            };
+            if (dlg.ShowDialog() == DialogResult.OK)
+            {
+                foreach (var fileName in dlg.FileNames)
+                {
+                    AddFileToQueue(fileName);
+                }
+            }
+        }
+
+        private void OnSelectFolderClick(object sender, EventArgs e)
+        {
+            using var dlg = new FolderBrowserDialog();
+            dlg.Description = "Select a folder containing video files";
+            if (dlg.ShowDialog() == DialogResult.OK)
+            {
+                var dir = dlg.SelectedPath;
+                var files = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
+                    .Where(f => IsVideoFile(f))
+                    .ToArray();
+                foreach (var file in files)
+                {
+                    AddFileToQueue(file);
+                }
+            }
+        }
+
+        private void OnRemoveSelectedClick(object sender, EventArgs e)
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+            var rowsToRemove = new List<DataGridViewRow>();
+            foreach (DataGridViewRow row in fileGrid.Rows)
+            {
+                if (row.Selected)
+                {
+                    rowsToRemove.Add(row);
+                }
+            }
+            foreach (DataGridViewRow row in rowsToRemove)
+            {
+                fileGrid.Rows.Remove(row);
+            }
+            UpdateLivePreview();
+        }
+
+        private void OnClearListClick(object sender, EventArgs e)
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+            fileGrid.Rows.Clear();
+            UpdateLivePreview();
+        }
+
+        private void AddFileToQueue(string filePath)
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+
+            // Prevent duplicate file paths
+            foreach (DataGridViewRow row in fileGrid.Rows)
+            {
+                var existingPath = row.Cells["originalFilename"].Value?.ToString() ?? "";
+                if (existingPath.Equals(filePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            var fileName = Path.GetFileName(filePath);
+            fileGrid.Rows.Add(filePath, fileName);
+
+            // Auto-populate Renamed Preview
+            UpdateLivePreview();
+        }
+
+        private void FileGridDragEnter(object sender, DragEventArgs e)
+        {
+            // Accept drag if data contains file paths or text (filenames)
+            if (e.Data.GetDataPresent(DataFormats.FilePath) || e.Data.GetDataPresent(DataFormats.Text))
+            {
+                e.Effect = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effect = DragDropEffects.None;
+            }
+        }
+
+        private void FileGridDragDrop(object sender, DragEventArgs e)
+        {
+            // Extract file paths from drag data
+            var paths = new List<string>();
+
+            // Try FilePath format (standard Windows file drag)
+            var filePathData = e.Data.GetData(DataFormats.FilePath);
+            if (filePathData is string filePaths)
+            {
+                foreach (var line in filePaths.Split('\n'))
+                {
+                    var path = line.Trim().Trim('\r', '\0');
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        paths.Add(path);
+                    }
+                }
+            }
+
+            // Try Text format as fallback
+            var textData = e.Data.GetData(DataFormats.Text);
+            if (textData is string text && paths.Count == 0)
+            {
+                foreach (var line in text.Split('\n'))
+                {
+                    var path = line.Trim().Trim('\r', '\0');
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        paths.Add(path);
+                    }
+                }
+            }
+
+            foreach (var path in paths)
+            {
+                if (File.Exists(path) && IsVideoFile(path))
+                {
+                    AddFileToQueue(path);
+                }
+                else if (Directory.Exists(path))
+                {
+                    // It's a folder — scan recursively for video files
+                    var files = Directory.EnumerateFiles(path, "*.*", SearchOption.AllDirectories)
+                        .Where(f => IsVideoFile(f))
+                        .ToArray();
+                    foreach (var file in files)
+                    {
+                        AddFileToQueue(file);
+                    }
+                }
+            }
         }
     }
 }
