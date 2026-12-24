@@ -16,15 +16,15 @@
   - [x] Build and run 4-second smoke test — verify game dropdown populates correctly.
   - [x] **Done when:** Game dropdown auto-populates with 3 presets, Add/Delete/Reload buttons work with dark-themed dialogs, and smoke test passes.
 
-- [ ] Task 3: 5-Tag Editor Bar + Live Preview Engine
-  - [ ] Derive `Tag #1` (read-only) as `#GameNameNoSpaces` from the selected game.
-  - [ ] Populate `Tag #2`–`Tag #5` from the selected game's hashtag array.
-  - [ ] Implement `Save Tags` button: auto-prepend `#` to tags missing it, strip internal spaces, save back to `hashtags.json`.
-  - [ ] Implement live preview engine: whenever game, tags, or queue changes, update the `Renamed Preview` column in the DataGridView.
-  - [ ] Append all non-empty hashtags (up to 5) separated by single spaces right before the file extension.
-  - [ ] Skip any hashtag already present in the original filename (case-insensitive).
-  - [ ] Build and run 4-second smoke test — verify tag editing and live preview.
-  - [ ] **Done when:** Tag #1 auto-derives from game name, Save Tags works with `#` prefix and space stripping, and live preview updates correctly.
+- [x] Task 3: 5-Tag Editor Bar + Live Preview Engine
+  - [x] Derive `Tag #1` (read-only) as `#GameNameNoSpaces` from the selected game.
+  - [x] Populate `Tag #2`–`Tag #5` from the selected game's hashtag array.
+  - [x] Implement `Save Tags` button: auto-prepend `#` to tags missing it, strip internal spaces, save back to `hashtags.json`.
+  - [x] Implement live preview engine: whenever game, tags, or queue changes, update the `Renamed Preview` column in the DataGridView.
+  - [x] Append all non-empty hashtags (up to 5) separated by single spaces right before the file extension.
+  - [x] Skip any hashtag already present in the original filename (case-insensitive).
+  - [x] Build and run 4-second smoke test — verify tag editing and live preview.
+  - [x] **Done when:** Tag #1 auto-derives from game name, Save Tags works with `#` prefix and space stripping, and live preview updates correctly.
 
 - [ ] Task 4: Destination Mode + Output Folder Sub-Row
   - [ ] Populate `destModeComboBox` with `"Rename in original folder"` and `"Send to custom output folder"`.

@@ -146,6 +146,138 @@ namespace HashTagger
             LoadGameList();
         }
 
+        private void OnGameSelectedChanged(object sender, EventArgs e)
+        {
+            UpdateTagBar();
+            UpdateLivePreview();
+        }
+
+        private void UpdateTagBar()
+        {
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            var selectedGame = gameComboBox.SelectedItem?.ToString();
+            if (string.IsNullOrEmpty(selectedGame)) return;
+
+            // Derive Tag #1 as #GameNameNoSpaces
+            var gameNameNoSpaces = string.Concat(selectedGame.Split(new char[] { ' ' }));
+            var tag1Box = (TextBox)Controls.Find("tag1Box", true)[0];
+            tag1Box.Text = "#" + gameNameNoSpaces;
+
+            // Populate Tag #2 through Tag #5 from the game's hashtag array
+            var tags = new List<string>();
+            if (_gameTags.ContainsKey(selectedGame))
+            {
+                tags = _gameTags[selectedGame];
+            }
+
+            for (int i = 2; i <= 5; i++)
+            {
+                var tagBox = (TextBox)Controls.Find($"tag{i}Box", true)[0];
+                if (i - 1 < tags.Count)
+                {
+                    tagBox.Text = tags[i - 1];
+                }
+                else
+                {
+                    tagBox.Text = "";
+                }
+            }
+        }
+
+        private void OnSaveTagsClick(object sender, EventArgs e)
+        {
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            var selectedGame = gameComboBox.SelectedItem?.ToString();
+            if (string.IsNullOrEmpty(selectedGame)) return;
+
+            // Collect tags from Tag #1 through Tag #5
+            var tags = new List<string>();
+            for (int i = 1; i <= 5; i++)
+            {
+                var tagBox = (TextBox)Controls.Find($"tag{i}Box", true)[0];
+                var tag = tagBox.Text.Trim();
+                if (!string.IsNullOrEmpty(tag))
+                {
+                    // Auto-prepend # if missing
+                    if (!tag.StartsWith("#"))
+                    {
+                        tag = "#" + tag;
+                    }
+                    // Strip internal spaces
+                    tag = string.Concat(tag.Split(new char[] { ' ' }));
+                    tags.Add(tag);
+                }
+            }
+
+            // Save back to hashtags.json
+            var path = GetDataPath();
+            var existingGames = new Dictionary<string, List<string>>(_gameTags);
+            existingGames[selectedGame] = tags;
+            var newJson = JsonSerializer.Serialize(new { games = existingGames }, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(path, newJson);
+
+            // Refresh internal state
+            _gameTags[selectedGame] = tags;
+        }
+
+        private void BuildRenamedPreview(DataGridView fileGrid)
+        {
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            var selectedGame = gameComboBox.SelectedItem?.ToString();
+            if (string.IsNullOrEmpty(selectedGame)) return;
+
+            // Collect all non-empty tags from Tag #1 through Tag #5
+            var tags = new List<string>();
+            for (int i = 1; i <= 5; i++)
+            {
+                var tagBox = (TextBox)Controls.Find($"tag{i}Box", true)[0];
+                var tag = tagBox.Text.Trim();
+                if (!string.IsNullOrEmpty(tag))
+                {
+                    tags.Add(tag);
+                }
+            }
+
+            // Update Renamed Preview for each row
+            foreach (DataGridViewRow row in fileGrid.Rows)
+            {
+                var originalFilename = row.Cells["originalFilename"].Value?.ToString() ?? "";
+                if (string.IsNullOrEmpty(originalFilename)) continue;
+
+                // Parse filename and extension
+                var dotIndex = originalFilename.LastIndexOf('.');
+                if (dotIndex <= 0) continue;
+                var fileNameWithoutExt = originalFilename.Substring(0, dotIndex);
+                var extension = originalFilename.Substring(dotIndex); // includes the dot
+
+                // Get all non-empty hashtags (up to 5)
+                var applicableTags = new List<string>();
+                foreach (var tag in tags)
+                {
+                    // Skip any hashtag already present in the original filename (case-insensitive)
+                    if (originalFilename.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0)
+                        continue;
+                    applicableTags.Add(tag);
+                }
+
+                // Build the renamed preview: append hashtags right before the extension
+                var preview = fileNameWithoutExt;
+                foreach (var tag in applicableTags)
+                {
+                    preview += " " + tag;
+                }
+                preview += extension;
+
+                row.Cells["renamedPreview"].Value = preview;
+            }
+        }
+
+        private void UpdateLivePreview()
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+            BuildRenamedPreview(fileGrid);
+        }
+
         private class GameInputDialog : Form
         {
             private TextBox _nameBox;
@@ -297,6 +429,7 @@ namespace HashTagger
             };
             row1.Controls.Add(CreateLabel("Game:"));
             var gameComboBox = new ComboBox { Name = "gameComboBox", Width = 200, DropDownStyle = ComboBoxStyle.DropDown };
+            gameComboBox.SelectedIndexChanged += OnGameSelectedChanged;
             row1.Controls.Add(gameComboBox);
             var addGameBtn = CreateButton("Add Game");
             row1.Controls.Add(addGameBtn);
@@ -332,9 +465,12 @@ namespace HashTagger
                     ForeColor = Color.White,
                     BorderStyle = BorderStyle.FixedSingle,
                 };
+                tagBox.TextChanged += (s, e) => UpdateLivePreview();
                 row2.Controls.Add(tagBox);
             }
-            row2.Controls.Add(CreateButton("Save Tags"));
+            var saveTagsBtn = CreateButton("Save Tags");
+            row2.Controls.Add(saveTagsBtn);
+            saveTagsBtn.Click += OnSaveTagsClick;
             mainLayout.Controls.Add(row2, 0, 1);
 
             // --- Row 3: Destination Mode & Collapsible Output Folder ---
@@ -444,6 +580,7 @@ namespace HashTagger
             // Ensure hashtags.json exists and load game list
             EnsureHashtagsFile();
             LoadGameList();
+            UpdateTagBar();
 
             // Apply dark theme to all controls recursively
             ApplyDarkTheme(this);
