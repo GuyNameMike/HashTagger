@@ -834,8 +834,12 @@ namespace HashTagger
                 BackColor = Color.FromArgb(30, 30, 30),
                 Padding = new Padding(5),
             };
-            row6.Controls.Add(CreateButton("Rename Selected"));
-            row6.Controls.Add(CreateButton("Rename All"));
+            var renameSelectedBtn = CreateButton("Rename Selected");
+            row6.Controls.Add(renameSelectedBtn);
+            renameSelectedBtn.Click += OnRenameSelectedClick;
+            var renameAllBtn = CreateButton("Rename All");
+            row6.Controls.Add(renameAllBtn);
+            renameAllBtn.Click += OnRenameAllClick;
             mainLayout.Controls.Add(row6, 0, 5);
 
             this.Controls.Add(mainLayout);
@@ -945,11 +949,18 @@ namespace HashTagger
         private void FileGridDragEnter(object sender, DragEventArgs e)
         {
             // Accept drag if data contains file paths or text (filenames)
-            if (e.Data.GetDataPresent(DataFormats.FilePath) || e.Data.GetDataPresent(DataFormats.Text))
+            try
             {
-                e.Effect = DragDropEffects.Copy;
+                if (e.Data.GetDataPresent(typeof(string)) || e.Data.GetDataPresent(DataFormats.Text))
+                {
+                    e.Effect = DragDropEffects.Copy;
+                }
+                else
+                {
+                    e.Effect = DragDropEffects.None;
+                }
             }
-            else
+            catch
             {
                 e.Effect = DragDropEffects.None;
             }
@@ -960,9 +971,9 @@ namespace HashTagger
             // Extract file paths from drag data
             var paths = new List<string>();
 
-            // Try FilePath format (standard Windows file drag)
-            var filePathData = e.Data.GetData(DataFormats.FilePath);
-            if (filePathData is string filePaths)
+            // Try getting file paths via DataFormats.Text (standard Windows file drag)
+            var textData = e.Data.GetData(DataFormats.Text);
+            if (textData is string filePaths)
             {
                 foreach (var line in filePaths.Split('\n'))
                 {
@@ -975,8 +986,8 @@ namespace HashTagger
             }
 
             // Try Text format as fallback
-            var textData = e.Data.GetData(DataFormats.Text);
-            if (textData is string text && paths.Count == 0)
+            var textData2 = e.Data.GetData(DataFormats.Text);
+            if (textData2 is string text && paths.Count == 0)
             {
                 foreach (var line in text.Split('\n'))
                 {
@@ -1005,6 +1016,245 @@ namespace HashTagger
                         AddFileToQueue(file);
                     }
                 }
+            }
+        }
+
+        private void OnRenameSelectedClick(object sender, EventArgs e)
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+            var rows = new List<DataGridViewRow>();
+            foreach (DataGridViewRow row in fileGrid.Rows)
+            {
+                if (row.Selected)
+                {
+                    rows.Add(row);
+                }
+            }
+            if (rows.Count == 0) return;
+            ExecuteRename(rows);
+        }
+
+        private void OnRenameAllClick(object sender, EventArgs e)
+        {
+            var fileGrid = (DataGridView)Controls.Find("fileGrid", true)[0];
+            var rows = new List<DataGridViewRow>();
+            foreach (DataGridViewRow row in fileGrid.Rows)
+            {
+                rows.Add(row);
+            }
+            if (rows.Count == 0) return;
+            ExecuteRename(rows);
+        }
+
+        private void ExecuteRename(List<DataGridViewRow> rows)
+        {
+            var destModeComboBox = (ComboBox)Controls.Find("destModeComboBox", true)[0];
+            var outputFolderBox = (TextBox)Controls.Find("outputFolderBox", true)[0];
+            var destMode = destModeComboBox.SelectedItem?.ToString() ?? "Rename in original folder";
+            var outputFolder = outputFolderBox.Text?.Trim() ?? "";
+
+            int renamedCount = 0;
+            int skippedCount = 0;
+            int failedCount = 0;
+            var skippedFiles = new List<string>();
+            var failedFiles = new List<string>();
+            var pathUpdates = new Dictionary<string, string>();
+
+            foreach (var row in rows)
+            {
+                var originalPath = row.Cells["originalFilename"].Value?.ToString() ?? "";
+                var renamedPreview = row.Cells["renamedPreview"].Value?.ToString() ?? "";
+
+                if (string.IsNullOrEmpty(originalPath) || !File.Exists(originalPath))
+                {
+                    skippedCount++;
+                    skippedFiles.Add($"{Path.GetFileName(originalPath)} (file not found)");
+                    continue;
+                }
+
+                string targetPath;
+                try
+                {
+                    if (destMode == "Send to custom output folder")
+                    {
+                        var destDir = outputFolder;
+                        if (string.IsNullOrEmpty(destDir) || !Directory.Exists(destDir))
+                        {
+                            skippedCount++;
+                            skippedFiles.Add($"{Path.GetFileName(originalPath)} (output folder missing)");
+                            continue;
+                        }
+                        targetPath = ResolveCollision(destDir, renamedPreview);
+                        File.Copy(originalPath, targetPath, true);
+                        pathUpdates[originalPath] = targetPath;
+                    }
+                    else
+                    {
+                        var dir = Path.GetDirectoryName(originalPath);
+                        targetPath = ResolveCollision(dir, renamedPreview);
+                        if (targetPath != originalPath)
+                        {
+                            File.Move(originalPath, targetPath);
+                        }
+                        pathUpdates[originalPath] = targetPath;
+                    }
+                    renamedCount++;
+                }
+                catch (Exception)
+                {
+                    failedCount++;
+                    failedFiles.Add($"{Path.GetFileName(originalPath)} (rename failed)");
+                }
+            }
+
+            // Update the queue with new paths
+            foreach (var row in rows)
+            {
+                var originalPath = row.Cells["originalFilename"].Value?.ToString() ?? "";
+                if (pathUpdates.ContainsKey(originalPath))
+                {
+                    row.Cells["originalFilename"].Value = pathUpdates[originalPath];
+                }
+            }
+
+            // Show completion popup
+            using var popup = new CompletionPopup(renamedCount, skippedCount, failedCount, skippedFiles, failedFiles);
+            popup.ShowDialog(this);
+        }
+
+        private string ResolveCollision(string directory, string fileName)
+        {
+            var targetPath = Path.Combine(directory, fileName);
+
+            if (!File.Exists(targetPath))
+            {
+                return targetPath;
+            }
+
+            var dotIndex = fileName.LastIndexOf('.');
+            var nameWithoutExt = dotIndex > 0 ? fileName.Substring(0, dotIndex) : fileName;
+            var extension = dotIndex > 0 ? fileName.Substring(dotIndex) : "";
+
+            int counter = 1;
+            while (true)
+            {
+                var newName = $"{nameWithoutExt} ({counter}){extension}";
+                targetPath = Path.Combine(directory, newName);
+                if (!File.Exists(targetPath))
+                {
+                    return targetPath;
+                }
+                counter++;
+            }
+        }
+
+        private class CompletionPopup : Form
+        {
+            private readonly int _renamedCount;
+            private readonly int _skippedCount;
+            private readonly int _failedCount;
+            private readonly List<string> _skippedFiles;
+            private readonly List<string> _failedFiles;
+
+            public CompletionPopup(int renamedCount, int skippedCount, int failedCount, List<string> skippedFiles, List<string> failedFiles)
+            {
+                _renamedCount = renamedCount;
+                _skippedCount = skippedCount;
+                _failedCount = failedCount;
+                _skippedFiles = skippedFiles;
+                _failedFiles = failedFiles;
+
+                this.Text = "Rename Complete";
+                this.Size = new Size(450, 300);
+                this.StartPosition = FormStartPosition.CenterParent;
+                this.FormBorderStyle = FormBorderStyle.FixedDialog;
+                this.MaximizeBox = false;
+                this.MinimizeBox = false;
+                this.BackColor = Color.FromArgb(30, 30, 30);
+                this.ForeColor = Color.White;
+
+                // Summary label
+                var summaryLabel = new Label
+                {
+                    Text = $"Renamed: {_renamedCount} | Skipped: {_skippedCount} | Failed: {_failedCount}",
+                    Location = new Point(10, 15),
+                    Size = new Size(420, 30),
+                    ForeColor = Color.White,
+                    BackColor = Color.Transparent,
+                    Font = new Font(this.Font.FontFamily, 11, FontStyle.Bold),
+                    TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                };
+                this.Controls.Add(summaryLabel);
+
+                // Skipped files section
+                var skippedLabel = new Label
+                {
+                    Text = "Skipped Files:",
+                    Location = new Point(10, 50),
+                    Size = new Size(420, 25),
+                    ForeColor = Color.Yellow,
+                    BackColor = Color.Transparent,
+                    Font = new Font(this.Font.FontFamily, 9, FontStyle.Bold),
+                };
+                this.Controls.Add(skippedLabel);
+
+                var skippedList = new ListView
+                {
+                    Location = new Point(10, 75),
+                    Size = new Size(420, 100),
+                    View = View.List,
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.Yellow,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Sorting = SortOrder.Ascending,
+                };
+                foreach (var file in _skippedFiles)
+                {
+                    skippedList.Items.Add(file);
+                }
+                this.Controls.Add(skippedList);
+
+                // Failed files section
+                var failY = 185;
+                var failedLabel = new Label
+                {
+                    Text = "Failed Files:",
+                    Location = new Point(10, failY),
+                    Size = new Size(420, 25),
+                    ForeColor = Color.Red,
+                    BackColor = Color.Transparent,
+                    Font = new Font(this.Font.FontFamily, 9, FontStyle.Bold),
+                };
+                this.Controls.Add(failedLabel);
+
+                var failedList = new ListView
+                {
+                    Location = new Point(10, failY + 25),
+                    Size = new Size(420, 100),
+                    View = View.List,
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.Red,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Sorting = SortOrder.Ascending,
+                };
+                foreach (var file in _failedFiles)
+                {
+                    failedList.Items.Add(file);
+                }
+                this.Controls.Add(failedList);
+
+                // Close button
+                var closeBtn = new Button
+                {
+                    Text = "OK",
+                    Size = new Size(75, 28),
+                    Location = new Point(185, 250),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                closeBtn.Click += (s, e) => { this.DialogResult = DialogResult.OK; this.Close(); };
+                this.Controls.Add(closeBtn);
             }
         }
     }

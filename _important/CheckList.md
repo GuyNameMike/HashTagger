@@ -46,16 +46,16 @@
   - [x] Build and run 4-second smoke test — verify file import and drag-and-drop.
   - [x] **Done when:** All import buttons work, drag-and-drop accepts files and folders, duplicates are prevented, and smoke test passes.
 
-- [ ] Task 6: Rename Execution + Collision Handling + Completion Popup
-  - [ ] Implement `Rename Selected` button: renames only the selected rows in the DataGridView.
-  - [ ] Implement `Rename All` button: renames all rows in the DataGridView.
-  - [ ] In `"Rename in original folder"` mode: rename files in place.
-  - [ ] In `"Send to custom output folder"` mode: copy processed files to the chosen folder.
-  - [ ] Collision handling: if target filename exists, append ` (1)`, ` (2)`, etc. before the extension.
-  - [ ] Implement dark-themed completion popup summarizing renamed/processed count and any skipped/failed files.
-  - [ ] Update the queue cleanly after rename operations.
-  - [ ] Build and run 4-second smoke test — verify rename execution and completion popup.
-  - [ ] **Done when:** Rename Selected/All work correctly, collision handling appends `(n)`, completion popup shows summary, and smoke test passes.
+- [x] Task 6: Rename Execution + Collision Handling + Completion Popup
+  - [x] Implement `Rename Selected` button: renames only the selected rows in the DataGridView.
+  - [x] Implement `Rename All` button: renames all rows in the DataGridView.
+  - [x] In `"Rename in original folder"` mode: rename files in place.
+  - [x] In `"Send to custom output folder"` mode: copy processed files to the chosen folder.
+  - [x] Collision handling: if target filename exists, append ` (1)`, ` (2)`, etc. before the extension.
+  - [x] Implement dark-themed completion popup summarizing renamed/processed count and any skipped/failed files.
+  - [x] Update the queue cleanly after rename operations.
+  - [x] Build and run 4-second smoke test — verify rename execution and completion popup.
+  - [x] **Done when:** Rename Selected/All work correctly, collision handling appends `(n)`, completion popup shows summary, and smoke test passes.
 
 - [ ] Task 7: Clean Packaging + Default Data Verification + Layout.md Sync
   - [ ] Clean `_program/`: `Remove-Item -Force -Recurse -Path "_program" -ErrorAction SilentlyContinue`.
