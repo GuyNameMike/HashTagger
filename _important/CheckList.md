@@ -26,14 +26,14 @@
   - [x] Build and run 4-second smoke test — verify tag editing and live preview.
   - [x] **Done when:** Tag #1 auto-derives from game name, Save Tags works with `#` prefix and space stripping, and live preview updates correctly.
 
-- [ ] Task 4: Destination Mode + Output Folder Sub-Row
-  - [ ] Populate `destModeComboBox` with `"Rename in original folder"` and `"Send to custom output folder"`.
-  - [ ] Persist last selected destination mode and custom output folder path in `settings.json`.
-  - [ ] When `"Rename in original folder"` is selected: hide/collapse the Output Folder sub-row (label + TextBox + Browse button).
-  - [ ] When `"Send to custom output folder"` is active: show the Output Folder sub-row cleanly.
-  - [ ] Implement `Browse` button: dark-themed folder picker dialog to select output folder.
-  - [ ] Build and run 4-second smoke test — verify destination mode toggle and folder picker.
-  - [ ] **Done when:** Destination mode toggle shows/hides output folder sub-row, Browse button works, and settings persist across restarts.
+- [x] Task 4: Destination Mode + Output Folder Sub-Row
+  - [x] Populate `destModeComboBox` with `"Rename in original folder"` and `"Send to custom output folder"`.
+  - [x] Persist last selected destination mode and custom output folder path in `settings.json`.
+  - [x] When `"Rename in original folder"` is selected: hide/collapse the Output Folder sub-row (label + TextBox + Browse button).
+  - [x] When `"Send to custom output folder"` is active: show the Output Folder sub-row cleanly.
+  - [x] Implement `Browse` button: dark-themed folder picker dialog to select output folder.
+  - [x] Build and run 4-second smoke test — verify destination mode toggle and folder picker.
+  - [x] **Done when:** Destination mode toggle shows/hides output folder sub-row, Browse button works, and settings persist across restarts.
 
 - [ ] Task 5: File Import Controls + Drag-and-Drop Queue
   - [ ] Implement `Select Videos` button: multi-file picker accepting `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm`.

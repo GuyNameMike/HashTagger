@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -46,6 +47,51 @@ namespace HashTagger
         }
 
         private string GetDataPath() => Path.Combine(AppContext.BaseDirectory, "hashtags.json");
+        private string GetSettingsPath() => Path.Combine(AppContext.BaseDirectory, "settings.json");
+
+        private void EnsureSettingsFile()
+        {
+            var path = GetSettingsPath();
+            if (!File.Exists(path) || File.ReadAllText(path).Trim() == "")
+            {
+                var settings = new { selectedGame = "", destinationMode = "Rename in original folder", outputFolder = "" };
+                var options = new JsonSerializerOptions { WriteIndented = true };
+                File.WriteAllText(path, JsonSerializer.Serialize(settings, options));
+            }
+        }
+
+        private void LoadSettings()
+        {
+            var path = GetSettingsPath();
+            if (!File.Exists(path)) { EnsureSettingsFile(); }
+
+            var json = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            var destModeComboBox = (ComboBox)Controls.Find("destModeComboBox", true)[0];
+            var destMode = root.TryGetProperty("destinationMode", out var dm) ? dm.GetString() ?? "Rename in original folder" : "Rename in original folder";
+            destModeComboBox.SelectedItem = destModeComboBox.Items.Cast<object>().FirstOrDefault(i => i.ToString() == destMode) ?? destMode;
+
+            var outputFolderBox = (TextBox)Controls.Find("outputFolderBox", true)[0];
+            var outputFolder = root.TryGetProperty("outputFolder", out var of) ? of.GetString() ?? "" : "";
+            outputFolderBox.Text = outputFolder;
+
+            OnDestModeChanged(null, EventArgs.Empty);
+        }
+
+        private void SaveSettings()
+        {
+            var destModeComboBox = (ComboBox)Controls.Find("destModeComboBox", true)[0];
+            var outputFolderBox = (TextBox)Controls.Find("outputFolderBox", true)[0];
+
+            var settings = new {
+                destinationMode = destModeComboBox.SelectedItem?.ToString() ?? "Rename in original folder",
+                outputFolder = outputFolderBox.Text ?? ""
+            };
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            File.WriteAllText(GetSettingsPath(), JsonSerializer.Serialize(settings, options));
+        }
 
         private void EnsureHashtagsFile()
         {
@@ -278,6 +324,31 @@ namespace HashTagger
             BuildRenamedPreview(fileGrid);
         }
 
+        private void OnDestModeChanged(object sender, EventArgs e)
+        {
+            var destModeComboBox = (ComboBox)Controls.Find("destModeComboBox", true)[0];
+            var outputFolderRow = (FlowLayoutPanel)Controls.Find("outputFolderRow", true)[0];
+
+            bool isCustomFolder = destModeComboBox.SelectedItem?.ToString() == "Send to custom output folder";
+
+            // Hide/collapse output folder sub-row when "Rename in original folder" is selected
+            outputFolderRow.Visible = isCustomFolder;
+
+            // Save settings on change
+            SaveSettings();
+        }
+
+        private void OnBrowseClick(object sender, EventArgs e)
+        {
+            using var picker = new FolderPickerDialog();
+            if (picker.ShowDialog(this) == DialogResult.OK)
+            {
+                var outputFolderBox = (TextBox)Controls.Find("outputFolderBox", true)[0];
+                outputFolderBox.Text = picker.SelectedFolder;
+                SaveSettings();
+            }
+        }
+
         private class GameInputDialog : Form
         {
             private TextBox _nameBox;
@@ -393,6 +464,180 @@ namespace HashTagger
             }
         }
 
+        private class FolderPickerDialog : Form
+        {
+            private ListView _folderListView;
+            private Button _okButton, _cancelButton;
+            private string _selectedFolder = "";
+
+            public string SelectedFolder => _selectedFolder;
+
+            public FolderPickerDialog()
+            {
+                this.Text = "Select Output Folder";
+                this.Size = new Size(500, 440);
+                this.StartPosition = FormStartPosition.CenterParent;
+                this.FormBorderStyle = FormBorderStyle.FixedDialog;
+                this.MaximizeBox = false;
+                this.MinimizeBox = false;
+                this.BackColor = Color.FromArgb(30, 30, 30);
+                this.ForeColor = Color.White;
+
+                var label = new Label
+                {
+                    Text = "Browse for output folder:",
+                    Location = new Point(10, 10),
+                    Size = new Size(460, 25),
+                    ForeColor = Color.White,
+                    BackColor = Color.Transparent,
+                    AutoSize = false,
+                };
+                this.Controls.Add(label);
+
+                _folderListView = new ListView
+                {
+                    Location = new Point(10, 40),
+                    Size = new Size(460, 300),
+                    View = View.Details,
+                    FullRowSelect = true,
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Sorting = SortOrder.Ascending,
+                };
+                _folderListView.Columns.Add("Path", 400, HorizontalAlignment.Left);
+                _folderListView.SelectedIndexChanged += (s, e) =>
+                {
+                    if (_folderListView.SelectedItems.Count > 0)
+                    {
+                        _selectedFolder = _folderListView.SelectedItems[0].Text;
+                    }
+                };
+
+                // Populate with common root drives and user folders
+                PopulateFolderList();
+
+                this.Controls.Add(_folderListView);
+
+                // Add "Browse..." button for navigating deeper
+                var browseBtn = new Button
+                {
+                    Text = "... Browse ...",
+                    Size = new Size(460, 25),
+                    Location = new Point(10, 345),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.LightGray,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                this.Controls.Add(browseBtn);
+                browseBtn.Click += (s, e) =>
+                {
+                    using var bDialog = new FolderBrowserDialog();
+                    bDialog.Description = "Choose a folder";
+                    bDialog.RootFolder = Environment.SpecialFolder.MyComputer;
+                    if (bDialog.ShowDialog() == DialogResult.OK && !string.IsNullOrEmpty(bDialog.SelectedPath))
+                    {
+                        AddFolderToTree(bDialog.SelectedPath);
+                    }
+                };
+
+                _okButton = CreateStyledButton("OK");
+                _okButton.Location = new Point(320, 380);
+                this.Controls.Add(_okButton);
+                _okButton.Click += (s, e) => { this.DialogResult = DialogResult.OK; this.Close(); };
+
+                _cancelButton = CreateStyledButton("Cancel");
+                _cancelButton.Location = new Point(400, 380);
+                this.Controls.Add(_cancelButton);
+                _cancelButton.Click += (s, e) => { this.DialogResult = DialogResult.Cancel; this.Close(); };
+            }
+
+            private void PopulateFolderList()
+            {
+                _folderListView.Items.Clear();
+
+                // Add root drives
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    if (drive.DriveType == DriveType.Removable || drive.DriveType == DriveType.Fixed)
+                    {
+                        var item = new ListViewItem(drive.Name)
+                        {
+                            Tag = drive.RootDirectory,
+                        };
+                        _folderListView.Items.Add(item);
+                    }
+                }
+
+                // Add common user folders
+                var userFolders = new[] { "Desktop", "Documents", "Downloads", "Videos" };
+                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                foreach (var folder in userFolders)
+                {
+                    var fullPath = Path.Combine(userProfile, folder);
+                    if (Directory.Exists(fullPath))
+                    {
+                        var item = new ListViewItem(fullPath)
+                        {
+                            Tag = new DirectoryInfo(fullPath),
+                        };
+                        _folderListView.Items.Add(item);
+                    }
+                }
+
+                // Add "Browse..." button for navigating deeper
+                var browseBtn = new Button
+                {
+                    Text = "... Browse ...",
+                    Size = new Size(460, 25),
+                    Location = new Point(10, 345),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.LightGray,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                this.Controls.Add(browseBtn);
+                browseBtn.Click += (s, e) =>
+                {
+                    using var bDialog = new FolderBrowserDialog();
+                    bDialog.Description = "Choose a folder";
+                    bDialog.RootFolder = Environment.SpecialFolder.MyComputer;
+                    if (bDialog.ShowDialog() == DialogResult.OK && !string.IsNullOrEmpty(bDialog.SelectedPath))
+                    {
+                        AddFolderToTree(bDialog.SelectedPath);
+                    }
+                };
+            }
+
+            private void AddFolderToTree(string path)
+            {
+                // Check if already in list
+                foreach (ListViewItem existing in _folderListView.Items)
+                {
+                    if (existing.Text == path) return;
+                }
+
+                var item = new ListViewItem(path)
+                {
+                    Tag = new DirectoryInfo(path),
+                };
+                _folderListView.Items.Add(item);
+                _folderListView.Items[_folderListView.Items.Count - 1].Selected = true;
+                _selectedFolder = path;
+            }
+
+            private Button CreateStyledButton(string text)
+            {
+                return new Button
+                {
+                    Text = text,
+                    Size = new Size(75, 28),
+                    BackColor = Color.FromArgb(50, 50, 50),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                };
+            }
+        }
+
         public MainForm()
         {
             this.Text = "HashTagger";
@@ -500,11 +745,15 @@ namespace HashTagger
                 Width = 250,
                 DropDownStyle = ComboBoxStyle.DropDown,
             };
+            destModeComboBox.Items.Add("Rename in original folder");
+            destModeComboBox.Items.Add("Send to custom output folder");
+            destModeComboBox.SelectedIndexChanged += OnDestModeChanged;
             destModeRow.Controls.Add(destModeComboBox);
             row3.Controls.Add(destModeRow, 0, 0);
 
             var outputFolderRow = new FlowLayoutPanel
             {
+                Name = "outputFolderRow",
                 FlowDirection = FlowDirection.LeftToRight,
                 AutoSize = true,
                 BackColor = Color.FromArgb(30, 30, 30),
@@ -521,7 +770,9 @@ namespace HashTagger
                 BorderStyle = BorderStyle.FixedSingle,
             };
             outputFolderRow.Controls.Add(outputFolderBox);
-            outputFolderRow.Controls.Add(CreateButton("Browse"));
+            var browseBtn = CreateButton("Browse");
+            browseBtn.Click += OnBrowseClick;
+            outputFolderRow.Controls.Add(browseBtn);
             row3.Controls.Add(outputFolderRow, 0, 1);
             mainLayout.Controls.Add(row3, 0, 2);
 
@@ -581,6 +832,9 @@ namespace HashTagger
             EnsureHashtagsFile();
             LoadGameList();
             UpdateTagBar();
+
+            // Load persisted settings
+            LoadSettings();
 
             // Apply dark theme to all controls recursively
             ApplyDarkTheme(this);
