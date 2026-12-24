@@ -57,13 +57,13 @@
   - [x] Build and run 4-second smoke test — verify rename execution and completion popup.
   - [x] **Done when:** Rename Selected/All work correctly, collision handling appends `(n)`, completion popup shows summary, and smoke test passes.
 
-- [ ] Task 7: Clean Packaging + Default Data Verification + Layout.md Sync
-  - [ ] Clean `_program/`: `Remove-Item -Force -Recurse -Path "_program" -ErrorAction SilentlyContinue`.
-  - [ ] Run the **Clean Single-File Packaging Command** from `_important/layout.md`:
+- [x] Task 7: Clean Packaging + Default Data Verification + Layout.md Sync
+  - [x] Clean `_program/`: `Remove-Item -Force -Recurse -Path "_program" -ErrorAction SilentlyContinue`.
+  - [x] Run the **Clean Single-File Packaging Command** from `_important/layout.md`:
     ```powershell
     dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:Win32GenerateMetadataFiles=false -o "_program"
     ```
-  - [ ] Verify `_program/` contains only `HashTagger.exe` with zero loose `.dll` or `.pdb` files.
-  - [ ] Run `HashTagger.exe` once to verify default `hashtags.json` and `settings.json` creation on first run.
-  - [ ] Update `_important/layout.md` to match the final codebase structure.
-  - [ ] **Done when:** Single-file packaging produces a clean `_program/HashTagger.exe`, default config files are created on first run, and `layout.md` is updated.
+  - [x] Verify `_program/` contains only `HashTagger.exe` with zero loose `.dll` or `.pdb` files.
+  - [x] Run `HashTagger.exe` once to verify default `hashtags.json` and `settings.json` creation on first run.
+  - [x] Update `_important/layout.md` to match the final codebase structure.
+  - [x] **Done when:** Single-file packaging produces a clean `_program/HashTagger.exe`, default config files are created on first run, and `layout.md` is updated.

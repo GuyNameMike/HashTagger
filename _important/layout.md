@@ -19,6 +19,9 @@ HashTagger/
 │   ├── Program.cs
 │   └── MainForm.cs
 ├── _program/
+│   ├── HashTagger.exe
+│   ├── hashtags.json
+│   └── settings.json
 ├── bin/
 ├── obj/
 └── .gitignore
@@ -142,7 +145,7 @@ $p = Start-Process "$PWD\_program\HashTagger.exe" -PassThru; Start-Sleep 4; if (
 ```powershell
 Remove-Item -Force -Recurse -Path "_program" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "_program" -Force | Out-Null
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:Win32GenerateMetadataFiles=false -o "_program"
+dotnet publish HashTagger/HashTagger.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:Win32GenerateMetadataFiles=false -o "_program"
 ```
 
-This produces a clean `_program/HashTagger.exe` with zero loose `.dll` or `.pdb` files.
+This produces a clean `_program/HashTagger.exe` with zero loose `.dll` or `.pdb` files. On first run, `HashTagger.exe` auto-creates `hashtags.json` and `settings.json` with default presets in `_program/`.
