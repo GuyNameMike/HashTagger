@@ -1,0 +1,29 @@
+# Build outputs
+bin/
+obj/
+build/
+dist/
+publish/
+_program/
+
+# Dependencies / virtual environments
+.venv/
+venv/
+node_modules/
+target/
+
+# IDE user files
+.vs/
+*.user
+*.suo
+
+# .NET
+*.user
+
+# Windows
+Thumbs.db
+
+# Misc
+*.swp
+*.swo
+*~
