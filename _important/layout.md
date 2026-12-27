@@ -44,12 +44,13 @@ HashTagger/
 - Contains the 6-row docked `TableLayoutPanel` layout.
 - Manages game presets, hashtag editing, file queue, drag-and-drop, and rename operations.
 - Handles `hashtags.json` and `settings.json` persistence.
+- Contains inner dialog classes: `GameInputDialog`, `DeleteGameDialog`, `SaveTagsConfirmationDialog`, and `CompletionPopup`.
 
 ## UI Layout Blueprint (Row-by-Row)
 
 All rows are children of a single `TableLayoutPanel` with `Dock = DockStyle.Fill`, `RowCount = 6`, `ColumnCount = 1`, and `Dock = DockStyle.Fill`.
 
-### Row 1 — Game Selector Bar
+### Row 1 — Game Selector Bar (`SizeType.AutoSize`)
 - **Container:** `FlowLayoutPanel` (horizontal, auto-size)
 - **Controls:**
   - `Label` ("Game:")
@@ -58,29 +59,25 @@ All rows are children of a single `TableLayoutPanel` with `Dock = DockStyle.Fill
   - `Button` ("Delete Game")
   - `Button` ("Reload")
 
-### Row 2 — 5-Tag Editor Bar
-- **Container:** `FlowLayoutPanel` (horizontal, auto-size)
-- **Controls:**
-  - `Label` ("Tag #1:") + `TextBox` (`tag1Box`) — read-only
-  - `Label` ("Tag #2:") + `TextBox` (`tag2Box`)
-  - `Label` ("Tag #3:") + `TextBox` (`tag3Box`)
-  - `Label` ("Tag #4:") + `TextBox` (`tag4Box`)
-  - `Label` ("Tag #5:") + `TextBox` (`tag5Box`)
-  - `Button` ("Save Tags")
+### Row 2 — 5-Tag Editor Bar (`SizeType.AutoSize` rows 0 & 1)
+- **Container:** `TableLayoutPanel` (3-row × 5-column, `MinimumSize = new Size(0, 72)`, `Padding = new Padding(4, 4, 4, 4)`)
+- **Row 0 (labels):** `SizeType.AutoSize` — `Label` ("Tag #1:") + `Label` ("Tag #2:") + `Label` ("Tag #3:") + `Label` ("Tag #4:") + `Label` ("Tag #5:")
+- **Row 1 (text boxes):** `SizeType.AutoSize` — `TextBox` (`_tagBoxes[0]`) + `TextBox` (`_tagBoxes[1]`) + `TextBox` (`_tagBoxes[2]`) + `TextBox` (`_tagBoxes[3]`) + `TextBox` (`_tagBoxes[4]`)
+- **Row 2 (Clear Tags):** `Button` ("Clear Tags") — `SizeType.AutoSize` row, `ColumnSpan = 5`, `AutoSize = true`, `MinimumSize = new Size(110, 32)`, `Padding = new Padding(12, 4, 12, 4)`, `Margin = new Padding(0, 10, 0, 4)`, center-aligned, wired to `OnClearTagsClick`, `Anchor = AnchorStyles.None`
+- **Button** ("Save Tags") — positioned on the top bar (Row 1) next to Reload
 
-### Row 3 — Destination Mode & Collapsible Output Folder
-- **Container:** `TableLayoutPanel` (2-row nested)
+### Row 3 — Destination Mode & Collapsible Output Folder (`SizeType.AutoSize`)
+- **Container:** `TableLayoutPanel` (2-row nested, `Padding = new Padding(5, 4, 5, 4)`)
 - **Row A:**
   - `Label` ("Destination Mode:") + `ComboBox` (`destModeComboBox`)
 - **Row B (hidden when "Rename in original folder" is selected):**
-  - `Label` ("Output Folder:") + `TextBox` (`outputFolderBox`) — read-only + `Button` ("Browse")
+  - `Label` ("Output Folder:") + `TextBox` (`outputFolderBox`) — read-only + `Button` ("Browse") — `Padding = new Padding(2, 2, 2, 4)`
 
-### Row 4 — File Import Controls
-- **Container:** `FlowLayoutPanel` (horizontal, auto-size)
+### Row 4 — File Import Controls (`SizeType.AutoSize`)
+- **Container:** `FlowLayoutPanel` (horizontal, auto-size, `Padding = new Padding(5, 4, 5, 4)`)
 - **Controls:**
   - `Button` ("Select Videos")
   - `Button` ("Select Folder")
-  - `Button` ("Remove Selected")
   - `Button` ("Clear List")
 
 ### Row 5 — Main File Queue
@@ -90,13 +87,21 @@ All rows are children of a single `TableLayoutPanel` with `Dock = DockStyle.Fill
   - `AllowEdit = false`, `AllowSelect = true`, `SelectionMode = FullRowSelect`
   - `AllowDrop = true`
   - 2 columns: `Original Filename` (string), `Renamed Preview` (string)
-  - Dark theme: dark column headers, dark row selection, dark background
+  - Dark theme: dark column headers, dark row selection, dark background, `GridColor = Color.FromArgb(55, 55, 58)`
 
 ### Row 6 — Bottom Action Bar
-- **Container:** `FlowLayoutPanel` (horizontal, `FlowDirection = RightToLeft`, `AutoSize = true`)
+- **Container:** `TableLayoutPanel` (1-row × 3-column, `Dock = DockStyle.Fill`)
+  - Column 1: spacer (33.33%)
+  - Column 2: centered button panel (33.34%)
+  - Column 3: spacer (33.33%)
+- **Row 5 (main layout):** `SizeType.AutoSize` so the bottom bar sizes to fit its content
+- **Button Panel:** `TableLayoutPanel` (1-row × 3-column, `Dock = DockStyle.Fill`)
+  - Column 1: spacer (33.33%)
+  - Column 2: centered button (33.34%)
+  - Column 3: spacer (33.33%)
 - **Controls:**
-  - `Button` ("Rename Selected")
-  - `Button` ("Rename All")
+  - `Button` ("Rename All") — `SizeType.AutoSize` row, `MinimumSize = new Size(140, 34)`, `Size = new Size(140, 34)`, `FlatStyle = FlatStyle.Flat`, `BackColor = #323232`, `ForeColor = #FFFFFF`, `TextAlign = MiddleCenter`, `Anchor = AnchorStyles.None`, `ColumnSpan = 3` in button panel
+- Buttons are horizontally centered within the bottom bar
 
 ## Config / Data Schemas
 

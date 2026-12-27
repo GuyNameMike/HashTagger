@@ -54,7 +54,8 @@ You are executing one small task from `_important/CheckList.md` in a fresh conte
 - Prevents duplicate file paths in the queue
 
 ### Row 6 — Bottom Action Bar
-- Right-aligned `Rename Selected` and `Rename All` buttons
+- Centered `Rename All` (left) and `Rename Selected` (right) buttons in a `TableLayoutPanel` (1×3 columns, 33.33%/33.34%/33.33%) with a nested `FlowLayoutPanel` (LeftToRight) in the center column
+- Both buttons: `MinimumSize = new Size(140, 34)`, `FlatStyle = Flat`, dark/light themed, `Anchor = AnchorStyles.None`
 
 ## Data & Persistence (Relative to `AppContext.BaseDirectory`)
 
