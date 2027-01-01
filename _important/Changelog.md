@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027-01-01 — Find Tags: Exact AI-Prompt Search Query + Remove Post-Launch Popup
+
+- **Exact Search Query** — `OnFindTagsClick` now searches Google for the full prompt: `Find the 5 best hashtags for a youtube short or tiktok video for the game {selectedGame}. Only reply with the 5 hashtags in this format #Tag1 #Tag2 #Tag3 #Tag4 #Tag5` (URL-encoded), replacing the previous short `best hashtags for ...` query.
+- **Removed Reminder Popup** — Clicking `Find Tags` now only opens the browser; the info popup shown after launching the search was removed. The error popup (browser launch failure) and the "select a game first" popup remain.
+- **Build & Package Verified** — Published to `_program\HashTagger.exe` with the standard single-file command; boot check passed.
+
+## 2027-01-01 — Add Find Tags Button (Google Search Helper)
+
+- **Added `Find Tags` Button** — New button placed next to `Clear Tags` below the 5 tag boxes. Both buttons now live in a centered `FlowLayoutPanel` (`tagButtonRow`, `ColumnSpan = 5`) in row 2 of `_tagRowLayout`, keeping the existing sizing/styling (`AutoSize`, `MinimumSize = new Size(110, 32)`, dark theme colors).
+- **`OnFindTagsClick` Handler** — Opens the default browser to a Google search for `best hashtags for {selectedGame} youtube shorts` (URL-encoded) using the game selected in `gameComboBox`. Shows an info popup if no game is selected, and a reminder popup after launching the search to copy the top 5 hashtags into the tag boxes and click `Save Tags`. No API keys or internet integration inside the app — zero dependencies.
+- **Theming** — `ApplyTheme()` now themes both `clearTagsBtn` and `findTagsBtn` after `ApplyDarkTheme()` overrides colors.
+- **Build Verified** — `dotnet build HashTagger/HashTagger.csproj -c Release` succeeded with zero errors (4 pre-existing nullable-reference warnings, unchanged).
+
 ## 2026-12-26 — Task 74: Restore All 5 Tag Boxes in Renamed Preview / Rename All AND Restore Full Rename Complete Popup Text
 
 - **Restored All 5 Tags in `BuildRenamedPreview()`** — Removed the tag-skipping logic that filtered out hashtags already present in the original filename. Now all 5 non-empty tag boxes (`_tagBoxes[0]` through `_tagBoxes[4]`) append in order to the renamed preview (e.g., `1 #Minecraft #Gaming #Gameplay #Shorts #YouTube.mp4`).

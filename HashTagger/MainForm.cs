@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -68,12 +69,15 @@ namespace HashTagger
 
         private void ApplyTheme()
         {
-            // Apply proper theming to the Clear Tags button after ApplyDarkTheme overrides its colors
-            var clearTagsBtn = (Button)Controls.Find("clearTagsBtn", true)[0];
-            if (clearTagsBtn != null)
+            // Apply proper theming to the Clear Tags / Find Tags buttons after ApplyDarkTheme overrides their colors
+            foreach (var btnName in new[] { "clearTagsBtn", "findTagsBtn" })
             {
-                clearTagsBtn.BackColor = Color.FromArgb(50, 50, 50);
-                clearTagsBtn.ForeColor = Color.White;
+                var btn = (Button?)Controls.Find(btnName, true)[0];
+                if (btn != null)
+                {
+                    btn.BackColor = Color.FromArgb(50, 50, 50);
+                    btn.ForeColor = Color.White;
+                }
             }
 
             // Ensure DataGridView background and GridColor stay dark after ApplyDarkTheme
@@ -86,6 +90,12 @@ namespace HashTagger
         }
 
         private string GetDataPath() => Path.Combine(AppContext.BaseDirectory, "hashtags.json");
+
+        // Returns a copy of the game dictionary sorted alphabetically (case-insensitive)
+        // so serialized JSON and the dropdown stay in alphabetical order.
+        private Dictionary<string, List<string>> SortedGames(Dictionary<string, List<string>> games) =>
+            games.OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
+                 .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
         private string GetConfigPath() => Path.Combine(AppContext.BaseDirectory, "config.json");
 
         private void EnsureConfigFile()
@@ -219,7 +229,30 @@ namespace HashTagger
             using var dialog = new GameInputDialog();
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                var gameName = dialog.GameName.Trim();
+                var rawInput = dialog.GameName.Trim();
+                if (string.IsNullOrEmpty(rawInput)) return;
+
+                // Inline tags: "GameName #Tag1 #Tag2 ..." — text before the first '#' is the game name,
+                // each '#' token becomes a normalized tag (first 5 kept).
+                string gameName;
+                var tags = new List<string>();
+                int hashIndex = rawInput.IndexOf('#');
+                if (hashIndex >= 0)
+                {
+                    gameName = rawInput.Substring(0, hashIndex).Trim();
+                    foreach (var token in rawInput.Substring(hashIndex + 1).Split('#'))
+                    {
+                        var pascal = ToPascalCase(token.Trim());
+                        if (string.IsNullOrEmpty(pascal)) continue;
+                        if (tags.Count >= 5) break;
+                        tags.Add("#" + pascal);
+                    }
+                }
+                else
+                {
+                    gameName = rawInput;
+                    tags.Add("#" + ToPascalCase(gameName));
+                }
                 if (string.IsNullOrEmpty(gameName)) return;
 
                 var path = GetDataPath();
@@ -228,9 +261,9 @@ namespace HashTagger
                 if (!doc.RootElement.TryGetProperty(gameName, out _))
                 {
                     var newGames = new Dictionary<string, List<string>>(_gameTags);
-                    var pascalTag = "#" + ToPascalCase(gameName);
-                    newGames[gameName] = new List<string> { pascalTag, "", "", "" };
-                    var rebuilt = JsonSerializer.Serialize(new { games = newGames }, new JsonSerializerOptions { WriteIndented = true });
+                    while (tags.Count < 5) tags.Add("");
+                    newGames[gameName] = tags;
+                    var rebuilt = JsonSerializer.Serialize(new { games = SortedGames(newGames) }, new JsonSerializerOptions { WriteIndented = true });
                     File.WriteAllText(path, rebuilt);
                 }
 
@@ -258,7 +291,7 @@ namespace HashTagger
                 var newGames = new Dictionary<string, List<string>>(_gameTags);
                 newGames.Remove(selectedGame);
 
-                var newJson = JsonSerializer.Serialize(new { games = newGames }, new JsonSerializerOptions { WriteIndented = true });
+                var newJson = JsonSerializer.Serialize(new { games = SortedGames(newGames) }, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(path, newJson);
 
                 _gameTags.Remove(selectedGame);
@@ -487,7 +520,7 @@ namespace HashTagger
             var path = GetDataPath();
             var existingGames = new Dictionary<string, List<string>>(_gameTags);
             existingGames[selectedGame] = tags;
-            var newJson = JsonSerializer.Serialize(new { games = existingGames }, new JsonSerializerOptions { WriteIndented = true });
+            var newJson = JsonSerializer.Serialize(new { games = SortedGames(existingGames) }, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(path, newJson);
 
             // Refresh internal state
@@ -517,6 +550,34 @@ namespace HashTagger
 
             // Refresh live preview (do NOT save to hashtags.json)
             UpdateLivePreview();
+        }
+
+        private void OnFindTagsClick(object? sender, EventArgs e)
+        {
+            var gameComboBox = (ComboBox)Controls.Find("gameComboBox", true)[0];
+            var selectedGame = gameComboBox.SelectedItem?.ToString();
+            if (string.IsNullOrWhiteSpace(selectedGame))
+            {
+                MessageBox.Show(this, "Select or add a game first.", "Find Tags",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var prompt = $"Find the 5 best hashtags for a youtube short or tiktok video for the game {selectedGame}. " +
+                "Only reply with the 5 hashtags in this format #Tag1 #Tag2 #Tag3 #Tag4 #Tag5";
+            var query = Uri.EscapeDataString(prompt);
+            try
+            {
+                Process.Start(new ProcessStartInfo($"https://www.google.com/search?q={query}")
+                {
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Could not open browser: {ex.Message}", "Find Tags",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void BuildRenamedPreview(DataGridView fileGrid)
@@ -885,7 +946,19 @@ namespace HashTagger
                 _tagRowLayout.Controls.Add(tagBox, tagIndex, 1);
             }
 
-            // Clear Tags button — centered below the 5 tag boxes
+            // Clear Tags + Find Tags buttons — centered below the 5 tag boxes
+            var buttonRow = new FlowLayoutPanel
+            {
+                Name = "tagButtonRow",
+                FlowDirection = FlowDirection.LeftToRight,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Margin = new Padding(0, 10, 0, 4),
+                Anchor = AnchorStyles.None,
+                BackColor = Color.FromArgb(30, 30, 30),
+            };
+
             var clearTagsBtn = new Button
             {
                 Name = "clearTagsBtn",
@@ -893,16 +966,33 @@ namespace HashTagger
                 AutoSize = true,
                 MinimumSize = new Size(110, 32),
                 Padding = new Padding(12, 4, 12, 4),
-                Margin = new Padding(0, 10, 0, 4),
+                Margin = new Padding(4, 0, 4, 0),
                 BackColor = Color.FromArgb(50, 50, 50),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Anchor = AnchorStyles.None,
             };
             clearTagsBtn.Click += OnClearTagsClick;
-            _tagRowLayout.Controls.Add(clearTagsBtn, 0, 2);
-            _tagRowLayout.SetColumnSpan(clearTagsBtn, 5);
+            buttonRow.Controls.Add(clearTagsBtn);
+
+            var findTagsBtn = new Button
+            {
+                Name = "findTagsBtn",
+                Text = "Find Tags",
+                AutoSize = true,
+                MinimumSize = new Size(110, 32),
+                Padding = new Padding(12, 4, 12, 4),
+                Margin = new Padding(4, 0, 4, 0),
+                BackColor = Color.FromArgb(50, 50, 50),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                TextAlign = ContentAlignment.MiddleCenter,
+            };
+            findTagsBtn.Click += OnFindTagsClick;
+            buttonRow.Controls.Add(findTagsBtn);
+
+            _tagRowLayout.Controls.Add(buttonRow, 0, 2);
+            _tagRowLayout.SetColumnSpan(buttonRow, 5);
 
             _mainLayout.Controls.Add(_tagRowLayout, 0, 1);
 

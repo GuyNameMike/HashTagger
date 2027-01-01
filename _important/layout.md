@@ -63,7 +63,9 @@ All rows are children of a single `TableLayoutPanel` with `Dock = DockStyle.Fill
 - **Container:** `TableLayoutPanel` (3-row × 5-column, `MinimumSize = new Size(0, 72)`, `Padding = new Padding(4, 4, 4, 4)`)
 - **Row 0 (labels):** `SizeType.AutoSize` — `Label` ("Tag #1:") + `Label` ("Tag #2:") + `Label` ("Tag #3:") + `Label` ("Tag #4:") + `Label` ("Tag #5:")
 - **Row 1 (text boxes):** `SizeType.AutoSize` — `TextBox` (`_tagBoxes[0]`) + `TextBox` (`_tagBoxes[1]`) + `TextBox` (`_tagBoxes[2]`) + `TextBox` (`_tagBoxes[3]`) + `TextBox` (`_tagBoxes[4]`)
-- **Row 2 (Clear Tags):** `Button` ("Clear Tags") — `SizeType.AutoSize` row, `ColumnSpan = 5`, `AutoSize = true`, `MinimumSize = new Size(110, 32)`, `Padding = new Padding(12, 4, 12, 4)`, `Margin = new Padding(0, 10, 0, 4)`, center-aligned, wired to `OnClearTagsClick`, `Anchor = AnchorStyles.None`
+- **Row 2 (Clear Tags + Find Tags):** `FlowLayoutPanel` (`tagButtonRow`, horizontal, `AutoSize`, `WrapContents = false`, `Margin = new Padding(0, 10, 0, 4)`, `Anchor = AnchorStyles.None`, `ColumnSpan = 5`, center-aligned) containing:
+  - `Button` ("Clear Tags") — `AutoSize = true`, `MinimumSize = new Size(110, 32)`, `Padding = new Padding(12, 4, 12, 4)`, `Margin = new Padding(4, 0, 4, 0)`, wired to `OnClearTagsClick`
+  - `Button` ("Find Tags") — same sizing/styling, wired to `OnFindTagsClick` (opens a Google search for `Find the 5 best hashtags for a youtube short or tiktok video for the game {selectedGame}. Only reply with the 5 hashtags in this format #Tag1 #Tag2 #Tag3 #Tag4 #Tag5` in the default browser; no popup after launching)
 - **Button** ("Save Tags") — positioned on the top bar (Row 1) next to Reload
 
 ### Row 3 — Destination Mode & Collapsible Output Folder (`SizeType.AutoSize`)
